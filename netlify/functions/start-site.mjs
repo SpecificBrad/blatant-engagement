@@ -16,7 +16,8 @@ export default async (req) => {
     code, source: 'web', status: 'hold', business_name: name, city: city || null, phone: phone || null, contact_email: email || null,
     site_data: { name, city, phone, services }, expires_at: new Date(Date.now() + 30 * 864e5).toISOString(),
   });
-  await logEvent('web_preview', code);
+  const a = b.ad && typeof b.ad === 'object' ? { campaign: clean(b.ad.campaign, 60), keyword: clean(b.ad.keyword, 80), ad: clean(b.ad.ad, 30) } : null;
+  await logEvent('web_preview', code, a?.campaign ? { ad: a } : {});
   return json(200, { url: `/p/${code}` });
 };
 export const config = { path: '/api/start', method: 'POST' };

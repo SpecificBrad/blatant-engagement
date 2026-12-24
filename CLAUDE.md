@@ -58,3 +58,8 @@ Static HTML/CSS/JS · Netlify (hosting + functions) · Supabase (leads/clients/p
 
 ## Skills
 frontend-patterns (auto-loads for HTML/CSS/JS work)
+
+## Google Ads (Dec 24, 2026)
+- `public/start.js` keeps `utm_campaign` / `utm_term` / `utm_content` from our own ads (utm_medium=cpc) for the tab; `/api/start` saves them on the `web_preview` event. No click IDs.
+- `/api/ads-results/:token` returns counts by phrase. The token is `ads_token` in `be_settings`. Never commit it.
+- `ads/monitor.js` is pasted into the ad account (Scripts, hourly). It stops ads at the cap or when the site is down, and applies Claude's decision files from one Drive folder inside hard limits. It cannot raise a budget. Real values live only in the ad account.

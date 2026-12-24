@@ -8,7 +8,7 @@ const HOST = 'https://blatantengagement.com';
 const F = '../netlify/functions/';
 before(async () => {
   w = await world();
-  for (const n of ['preview', 'preview-actions', 'thanks', 'site', 'photo', 'site-contact', 'start-site', 'edit-api', 'edit-page', 'owner', 'hourly']) m[n] = (await import(`${F}${n}.mjs`));
+  for (const n of ['preview', 'preview-actions', 'thanks', 'site', 'photo', 'site-contact', 'start-site', 'edit-api', 'edit-page', 'owner', 'hourly', 'ads-results']) m[n] = (await import(`${F}${n}.mjs`));
   m.hook = (await import(`${F}stripe-webhook.js`)).handler;
   m.daily = await import('../lib/daily.mjs'); m.owner2 = await import('../lib/owner.mjs');
   m.edge = (await import('../netlify/edge-functions/custom-domain.js')).default;
@@ -171,6 +171,19 @@ test('client follow-ups go once each, and stop for people who already edited', a
   await m.daily.followUps(at(3)); await m.daily.followUps(at(3)); assert.equal(mine(), 2);
   await w.rows('update sites set edited_at=now() where order_id=(select id from orders where prospect_id=$1)', [p.id]);
   await m.daily.followUps(at(7)); assert.equal(mine(), 2); await m.daily.followUps(at(15)); assert.equal(mine(), 3); await m.daily.followUps(at(36)); await m.daily.followUps(at(50)); assert.equal(mine(), 4);
+});
+
+test('ad results count previews, checkouts and sales by phrase, and need the token', async () => {
+  const token = 'a'.repeat(40); const read = (t) => m['ads-results'].default(get('/x'), { params: { token: t } });
+  assert.equal((await read('')).status, 404); await w.rows("insert into be_settings (key, value) values ('ads_token', $1)", [JSON.stringify(token)]);
+  assert.equal((await read('b'.repeat(40))).status, 404);
+  const start = async (name, ad) => { const r = await m['start-site'].default(post('/api/start', { ts: Date.now() - 9000, name, services: 'Hauling', ad })); assert.equal(r.status, 200); return { code: (await r.json()).url.split('/').pop() }; };
+  const ad = { campaign: 'gp', keyword: 'website design grande prairie', ad: '1' };
+  const p = await start('Ad One', ad); await start('Ad Two', ad); await start('No ad', null); await start('Odd ad', 'x');
+  const id = await buy(p); w.pay(id); await m.thanks.default(get(`/thanks?s=${id}`));
+  const r = await (await read(token)).json();
+  assert.deepEqual(r.keywords, { 'website design grande prairie': { previews: 2, checkouts: 1, sales: 1, revenue_cents: 70000 } }); assert.equal(r.checkout_open, true);
+  assert.ok(!JSON.stringify(r).includes('Ad One'));
 });
 
 test('weekly report builds and lists the domain to buy', async () => {
