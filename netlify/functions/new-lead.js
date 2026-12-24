@@ -1,9 +1,26 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+
 const TELEGRAM_CHAT_ID = '6193238817';
 const SUPABASE_URL     = 'https://tnytkvmfswpupxtlnaad.supabase.co';
+
+// Only the Supabase webhook on `leads` may call this function. It sends the
+// shared secret in the x-webhook-secret header. Fails closed if unset.
+function isAuthorized(event) {
+  const expected = process.env.LEAD_WEBHOOK_SECRET;
+  const provided = event.headers?.['x-webhook-secret'];
+  if (!expected || !provided) return false;
+  const digest = (v) => createHash('sha256').update(v).digest();
+  return timingSafeEqual(digest(provided), digest(expected));
+}
 
 export async function handler(event) {
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, body: 'Method Not Allowed' };
+  }
+
+  if (!isAuthorized(event)) {
+    console.error('Rejected new-lead call: missing or wrong webhook secret');
+    return { statusCode: 401, body: 'Unauthorized' };
   }
 
   let record;
