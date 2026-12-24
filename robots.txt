@@ -9,6 +9,10 @@ Disallow: /onboarding/
 Disallow: /template/
 Disallow: /netlify/
 Disallow: /_preview/
+Disallow: /p/
+Disallow: /edit/
+Disallow: /owner/
+Disallow: /thanks
 
 # ── Search engines ────────────────────────────────────────────
 User-agent: Googlebot
@@ -19,6 +23,10 @@ Disallow: /onboarding/
 Disallow: /template/
 Disallow: /netlify/
 Disallow: /_preview/
+Disallow: /p/
+Disallow: /edit/
+Disallow: /owner/
+Disallow: /thanks
 
 User-agent: Googlebot-Image
 Allow: /

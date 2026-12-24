@@ -1,5 +1,7 @@
 const SUPABASE_URL = 'https://tnytkvmfswpupxtlnaad.supabase.co';
 import crypto from 'crypto';
+import { fulfil } from '../../lib/fulfil.mjs';
+import { tellBrad } from '../../lib/core.mjs';
 
 function supa(path, opts = {}) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -80,11 +82,29 @@ export async function handler(event) {
     return { statusCode: 400, body: 'Invalid JSON' };
   }
 
+  if (['charge.refunded', 'charge.dispute.created'].includes(stripeEvent.type)) {
+    const c = stripeEvent.data.object;
+    await tellBrad(`Stripe: ${stripeEvent.type.replace('charge.', '')} on ${((c.amount_refunded || c.amount || 0) / 100).toFixed(2)} CAD. Check the Stripe dashboard.`);
+    return { statusCode: 200, body: 'OK' };
+  }
+
   if (stripeEvent.type !== 'checkout.session.completed') {
     return { statusCode: 200, body: 'Ignored' };
   }
 
   const session  = stripeEvent.data.object;
+
+  // Website sales are paid in full and set themselves up.
+  if (session.metadata?.flow === 'site') {
+    try {
+      await fulfil(session);
+      return { statusCode: 200, body: 'OK' };
+    } catch (err) {
+      console.error('Site fulfilment failed:', err.message);
+      return { statusCode: 500, body: 'Retry' }; // Stripe tries again later
+    }
+  }
+
   const clientId = session.metadata?.client_id;
   const portalToken = session.metadata?.portal_token;
   const amountPaid  = session.amount_total; // cents

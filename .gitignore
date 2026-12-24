@@ -7,3 +7,11 @@
 # Environment files
 .env
 .env.*
+
+# Dependencies and build output
+node_modules/
+dist/
+
+# Prospect data never goes in this public repo
+prospects*.json
+seed*.sql

@@ -1,7 +1,20 @@
 # Blatant Engagement — Claude Code Instructions
 
 ## Project
-$500–$750 single-page websites for small businesses. blatantengagement.com. Netlify + Supabase + Stripe.
+Ready-made websites for northern Alberta oilfield service outfits. $700 one page, $1,200 four pages, paid in full online. blatantengagement.com.
+
+## How a sale runs (Dec 2026)
+1. `prospects` row -> mailed piece (`lib/letter.mjs`, sent by `lib/daily.mjs` on Tuesdays through PostGrid) or the self-serve form (`/start/`).
+2. `/p/<code>` shows a picture (`lib/preview.mjs`) and two pay buttons -> Stripe Checkout.
+3. `lib/fulfil.mjs` builds the live site. Called by `/thanks`, the Stripe webhook and the hourly sweep. Every step is safe to repeat.
+4. Client edits at `/edit/<token>`; site served at `/s/<slug>` or on their own domain (`netlify/edge-functions/custom-domain.js`).
+5. Daily job: follow-ups, domain checks, Tuesday mail, Monday report.
+- Mail only goes out when every item in `mailBlockers()` is clear. Never raise the cap or switch mail on without Brad.
+- Checkout stays shut while the Stripe key is a test key.
+- This repo is PUBLIC. Prospect names, addresses and seed files never go in it.
+- `npm test` runs the whole flow against a local Postgres and fake services. `node test/serve.mjs` serves it on port 8098.
+- Only the entries listed in `scripts/build.mjs` are published.
+- The older quote, deposit and portal pipeline below still works but is not part of this flow.
 
 ## Stack
 Static HTML/CSS/JS · Netlify (hosting + functions) · Supabase (leads/clients/portal) · Stripe (deposits/invoices) · Resend (email) · Telegram (notifications)
@@ -25,21 +38,9 @@ Static HTML/CSS/JS · Netlify (hosting + functions) · Supabase (leads/clients/p
 - Check TODO below before starting any work
 
 ## Environment
-- Windows 10, Claude Code + Desktop Commander
 - Netlify team: `specificbrad` · Site ID: `03ef082f-f63c-4065-a81e-5fdda08f805e`
 - Supabase project: `tnytkvmfswpupxtlnaad`
 - GA4: `G-4P2YQ68SXT`
-
-## Current TODO
-1. Set `STRIPE_WEBHOOK_SECRET` in Netlify env vars (Stripe dashboard → Webhooks → copy secret)
-2. Add `https://blatantengagement.com/client/*` to Supabase Auth redirect URLs
-3. End-to-end test: contact form → pipeline → Approve Lead → portal → Stripe → collateral
-4. Update `_dmarc` TXT to `p=quarantine; rua=mailto:hello@blatantengagement.com`
-5. Show error on `/admin` for expired/used magic links
-6. Drop `client_contacts` table in Supabase SQL editor
-7. Post on Facebook Marketplace (see facebook-posts.md)
-8. Add `privacy.html` and `terms.html` to main blatant repo and deploy (files in Downloads, need Termly consent banner + footer links wired)
-9. Add Termly consent banner script to main `index.html`
 
 ## AI Consulting Site (ai.blatantengagement.com)
 - **Working file:** `C:/Users/brad/Downloads/ai-blatant-stability-style_11.html`
@@ -51,9 +52,6 @@ Static HTML/CSS/JS · Netlify (hosting + functions) · Supabase (leads/clients/p
 - **TODO:** Wire footer "Consent Preferences" Termly link
 - **TODO:** Contact form popup modals for tools section (next iteration)
 - **TODO:** Add GA4 property for ai.blatant in GTM container (property created, tag `G-VYHD7L5CX9` in head)
-
-## Blocked
-- Full Stripe flow blocked until `STRIPE_WEBHOOK_SECRET` set
 
 ## Commands
 /plan · /code-review · /learn · /learn-eval

@@ -1,0 +1,16 @@
+{
+  "name": "blatant-engagement",
+  "private": true,
+  "version": "2.0.0",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "satori": "^0.67.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4"
+  }
+}

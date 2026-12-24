@@ -49,36 +49,8 @@ export async function handler(event) {
     // Non-fatal — continue to email
   }
 
-  // ── 2. Generate reply with Claude ─────────────────────────────────────────
-  let replyText;
-  try {
-    const claudeRes = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-6',
-        max_tokens: 300,
-        system: 'You are Brad, a web developer at Blatant Engagement. Write a short, warm reply acknowledging their inquiry. Use their name and business name. Tell them you\'ll follow up personally within a few hours. Ask if they have a logo and photos of their business. Sign off as Brad. Keep it under 5 sentences. Do not use emoji.',
-        messages: [
-          {
-            role: 'user',
-            content: `Write a reply to this lead: Name: ${name}, Business: ${business_name}, Message: ${record.message || ''}`,
-          },
-        ],
-      }),
-    });
-    const claudeData = await claudeRes.json();
-    replyText = claudeData.content?.[0]?.text;
-    if (!replyText) throw new Error('Empty Claude response');
-  } catch (err) {
-    console.error('Claude error:', err);
-    // Fallback reply
-    replyText = `Hi ${name},\n\nThanks for reaching out about ${business_name}! I'll follow up with you personally within a few hours. In the meantime, do you have a logo and any photos of your business?\n\nBrad`;
-  }
+  // ── 2. Fixed acknowledgement (real answers are approved by Brad) ──────────
+  const replyText = `Hi ${name},\n\nWe got your message about ${business_name}. A person will read it and reply by email.\n\nIf you want to see what your site could look like in the meantime, this takes about a minute and costs nothing:\nhttps://blatantengagement.com/start/\n\nBlatant Engagement`;
 
   // ── 3. Send reply via Resend ───────────────────────────────────────────────
   try {
@@ -89,9 +61,9 @@ export async function handler(event) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: 'Brad at Blatant Engagement <hello@blatantengagement.com>',
+        from: 'Blatant Engagement <hello@blatantengagement.com>',
         to: email,
-        subject: `Hey ${name} — got your message`,
+        subject: 'We got your message',
         text: replyText,
       }),
     });
