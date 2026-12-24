@@ -4,13 +4,13 @@
  * 2. Writes a report file to one Drive folder. Claude's daily task reads it.
  * 3. Applies decisions Claude leaves in that folder, inside the limits below.
  *
- * It cannot change a budget, the area, the bidding type or the ads' wording,
+ * It cannot change a budget, the area or the ads' wording,
  * and it never switches on a campaign that a person paused.
  * The copy in the ad account has the real values; this one has placeholders. */
 const CFG = {
   CAMPAIGN: 'BE Northern Alberta Search',
   MAX_SPEND: 0, // whole campaign, CAD. 0 means "stay paused".
-  MAX_CPC: 0, // highest bid it may ever set, CAD
+  MAX_CPC: 0, // the most it may ever let one click cost, CAD
   START: '2026-12-24',
   MAX_KEYWORDS: 40, MAX_NEW_PER_DAY: 3, MAX_ACTIONS: 15,
   OWNER: 'goblackcar@gmail.com',
@@ -104,6 +104,10 @@ function keywords(text, match) {
 function act(a, camp, state) {
   const text = plain(a.text);
   if (a.do === 'pause_campaign') { camp.pause(); return 'paused'; }
+  if (a.do === 'set_max_click') { // most one click may cost, for the whole campaign
+    if (!okBid(a.bid)) return 'refused: over the limit';
+    camp.bidding().setCpcBidCeiling(a.bid); return `$${a.bid}`;
+  }
   if (a.do === 'pause_ad') {
     const it = AdsApp.ads().withCondition(`campaign.name = "${CFG.CAMPAIGN}"`).withCondition('ad_group_ad.status = ENABLED').get(); const ads = [];
     while (it.hasNext()) ads.push(it.next());
@@ -121,23 +125,20 @@ function act(a, camp, state) {
   if (a.do === 'add_keyword') {
     const d = today(); const done = state.added[d] || 0; const kw = wrap(text, a.match);
     if (!kw) return 'refused: exact or phrase only';
-    if (!okBid(a.bid)) return 'refused: bid is over the limit';
     if (done >= CFG.MAX_NEW_PER_DAY || keywords().length >= CFG.MAX_KEYWORDS) return 'refused: too many phrases';
     if (keywords(text, a.match).length) return 'refused: already there';
     const it = camp.adGroups().get(); let group = null;
     while (it.hasNext()) { const g = it.next(); if (!a.group || g.getName() === a.group) { group = g; break; } }
     if (!group) return 'refused: no such ad group';
-    const op = group.newKeywordBuilder().withText(kw).withCpc(a.bid).build();
+    const op = group.newKeywordBuilder().withText(kw).build();
     if (!op.isSuccessful()) return `failed: ${op.getErrors().join('; ')}`;
     state.added = { [d]: done + 1 }; return 'added';
   }
   const found = keywords(text, a.match);
-  if (!['pause_keyword', 'enable_keyword', 'set_bid'].includes(a.do)) return 'refused: not an allowed action';
+  if (!['pause_keyword', 'enable_keyword'].includes(a.do)) return 'refused: not an allowed action';
   if (!found.length) return 'refused: no such phrase';
   if (a.do === 'pause_keyword') { found.forEach((k) => k.pause()); return 'paused'; }
-  if (a.do === 'enable_keyword') { found.forEach((k) => k.enable()); return 'on'; }
-  if (!okBid(a.bid)) return 'refused: bid is over the limit';
-  found.forEach((k) => k.bidding().setCpc(a.bid)); return `bid $${a.bid}`;
+  found.forEach((k) => k.enable()); return 'on';
 }
 
 function stats() {
@@ -145,8 +146,8 @@ function stats() {
   const m = (r) => ({ impressions: Number(r.metrics.impressions || 0), clicks: Number(r.metrics.clicks || 0), cost: Number(r.metrics.costMicros || 0) / 1e6 });
   return {
     days: rows(`SELECT segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros FROM campaign WHERE ${by} AND segments.date DURING LAST_14_DAYS ORDER BY segments.date`).map((r) => ({ date: r.segments.date, ...m(r) })),
-    keywords: rows(`SELECT ad_group.name, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group_criterion.system_serving_status, ad_group_criterion.effective_cpc_bid_micros, metrics.impressions, metrics.clicks, metrics.cost_micros FROM keyword_view WHERE ${by} AND ${range}`)
-      .map((r) => ({ group: r.adGroup.name, text: r.adGroupCriterion.keyword.text, match: r.adGroupCriterion.keyword.matchType, status: r.adGroupCriterion.status, serving: r.adGroupCriterion.systemServingStatus, bid: Number(r.adGroupCriterion.effectiveCpcBidMicros || 0) / 1e6, ...m(r) })),
+    keywords: rows(`SELECT ad_group.name, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group_criterion.system_serving_status, metrics.impressions, metrics.clicks, metrics.cost_micros FROM keyword_view WHERE ${by} AND ${range}`)
+      .map((r) => ({ group: r.adGroup.name, text: r.adGroupCriterion.keyword.text, match: r.adGroupCriterion.keyword.matchType, status: r.adGroupCriterion.status, serving: r.adGroupCriterion.systemServingStatus, ...m(r) })),
     searches: rows(`SELECT search_term_view.search_term, search_term_view.status, metrics.impressions, metrics.clicks, metrics.cost_micros FROM search_term_view WHERE ${by} AND ${range} ORDER BY metrics.impressions DESC LIMIT 200`)
       .map((r) => ({ search: r.searchTermView.searchTerm, status: r.searchTermView.status, ...m(r) })),
     ads: rows(`SELECT ad_group_ad.ad.id, ad_group_ad.status, ad_group_ad.policy_summary.approval_status, metrics.impressions, metrics.clicks, metrics.cost_micros FROM ad_group_ad WHERE ${by} AND ${range}`)

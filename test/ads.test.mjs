@@ -10,8 +10,8 @@ function account({ cap = 300, spent = 10, site = 200, open = true } = {}) {
   const kw = (t, m, on = true) => { const k = { t, m, on, bid: 2, getText: () => t, getMatchType: () => m, isEnabled: () => k.on, pause: () => { k.on = false; }, enable: () => { k.on = true; }, bidding: () => ({ setCpc: (n) => { k.bid = n; } }) }; return k; };
   w.kws = [kw('"website design grande prairie"', 'PHRASE'), kw('[small business website]', 'EXACT')];
   w.ads = [{ id: 1, on: true }, { id: 2, on: true }].map((a) => Object.assign(a, { getId: () => a.id, pause: () => { a.on = false; } }));
-  const group = { getName: () => 'Main', newKeywordBuilder: () => { const b = { withText: (t) => { b.t = t; return b; }, withCpc: (n) => { b.n = n; return b; }, build: () => { const k = kw(b.t, b.t[0] === '[' ? 'EXACT' : 'PHRASE'); k.bid = b.n; w.kws.push(k); return { isSuccessful: () => true }; } }; return b; } };
-  const camp = { isEnabled: () => w.on, isPaused: () => !w.on, pause: () => { w.on = false; }, enable: () => { w.on = true; }, createNegativeKeyword: (t) => w.negatives.push(t), adGroups: () => ({ get: () => iter([group]) }) };
+  const group = { getName: () => 'Main', newKeywordBuilder: () => { const b = { withText: (t) => { b.t = t; return b; }, build: () => { const k = kw(b.t, b.t[0] === '[' ? 'EXACT' : 'PHRASE'); w.kws.push(k); return { isSuccessful: () => true }; } }; return b; } };
+  const camp = { isEnabled: () => w.on, isPaused: () => !w.on, pause: () => { w.on = false; }, enable: () => { w.on = true; }, bidding: () => ({ setCpcBidCeiling: (n) => { w.ceiling = n; } }), createNegativeKeyword: (t) => w.negatives.push(t), adGroups: () => ({ get: () => iter([group]) }) };
   const sel = (f) => { const s = { withCondition: () => s, get: () => iter(f()) }; return s; };
   let ids = 0;
   w.file = (name, content, owner = 'goblackcar@gmail.com', age = 0) => { const f = { id: `f${ids += 1}`, content, getId: () => f.id, getName: () => name, getOwner: () => ({ getEmail: () => owner }), getDateCreated: () => new Date(Date.now() - age * 864e5), getBlob: () => ({ getDataAsString: () => f.content }), setContent: (c) => { f.content = c; } }; w.files.push(f); return f; };
@@ -43,15 +43,15 @@ test('ads: a campaign a person paused stays paused', () => {
 test('ads: applies allowed decisions once, and refuses the rest', () => {
   const w = account();
   w.decide({ do: 'add_negative', text: 'free' }, { do: 'add_negative', text: 'web design jobs' }, { do: 'add_negative', text: 'grande prairie' },
-    { do: 'set_bid', text: 'small business website', match: 'EXACT', bid: 4 }, { do: 'set_bid', text: 'small business website', match: 'EXACT', bid: 50 },
+    { do: 'set_max_click', bid: 4 }, { do: 'set_max_click', bid: 50 },
     { do: 'set_budget', text: 'x1', amount: 9999 }, { do: 'pause_keyword', text: 'website design grande prairie' }, { do: 'pause_ad', id: 1 }, { do: 'pause_ad', id: 2 });
   const r = w.run(); w.run();
-  assert.deepEqual(w.negatives, ['free', '"web design jobs"']); assert.equal(w.kws[1].bid, 4); assert.equal(w.kws[0].on, false);
+  assert.deepEqual(w.negatives, ['free', '"web design jobs"']); assert.equal(w.ceiling, 4); assert.equal(w.kws[0].on, false);
   assert.deepEqual(w.ads.map((a) => a.on), [false, true]); assert.ok(r.state.log.some((l) => /set_budget.*refused/.test(l)));
 });
-test('ads: new phrases are capped per day, by bid and by match type', () => {
+test('ads: new phrases are capped per day and by match type', () => {
   const w = account(); const add = (text, x = {}) => ({ do: 'add_keyword', text, match: 'PHRASE', bid: 3, ...x });
-  w.decide(add('one site'), add('two site', { bid: 6 }), add('three site', { match: 'BROAD' }), add('four site'), add('five site'), add('six site')); w.run();
+  w.decide(add('one site'), add('three site', { match: 'BROAD' }), add('four site'), add('five site'), add('six site')); w.run();
   assert.deepEqual(w.kws.slice(2).map((k) => k.t), ['"one site"', '"four site"', '"five site"']);
 });
 test('ads: files from someone else, old files and junk are ignored', () => {
