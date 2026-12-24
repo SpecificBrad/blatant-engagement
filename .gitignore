@@ -1,2 +1,9 @@
 # Local Netlify folder
 .netlify
+
+# Local Claude Code settings (can contain secrets)
+.claude/settings.local.json
+
+# Environment files
+.env
+.env.*
