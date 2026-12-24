@@ -33,6 +33,10 @@ export default async (req) => {
       // Cards only (Apple Pay and Google Pay included). Bank debits settle days
       // later, and the site must go live the moment it is paid for.
       'payment_method_types[0]': 'card',
+      // Stripe's Managed Payments is on by default for this account. It is for
+      // digital products only (not web design), adds 3.5% and changes the total.
+      'managed_payments[enabled]': 'false',
+      'adaptive_pricing[enabled]': 'false',
       'line_items[0][quantity]': '1',
       'line_items[0][price_data][currency]': 'cad',
       'line_items[0][price_data][unit_amount]': String(pkg.cents),

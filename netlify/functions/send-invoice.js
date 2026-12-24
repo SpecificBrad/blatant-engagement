@@ -66,6 +66,7 @@ export async function handler(event) {
     'line_items[0][price_data][unit_amount]':         String(Math.round(amount * 100)),
     'line_items[0][quantity]':                        '1',
     mode:           'payment',
+    'managed_payments[enabled]': 'false',
     success_url:    `${SITE_URL}/client/${client.portal_token}?payment=success`,
     cancel_url:     `${SITE_URL}/client/${client.portal_token}`,
     customer_email: client.email,

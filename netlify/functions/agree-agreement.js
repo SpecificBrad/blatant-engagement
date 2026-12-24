@@ -83,6 +83,7 @@ export async function handler(event) {
     body: new URLSearchParams({
       'payment_method_types[]': 'card',
       'mode': 'payment',
+      'managed_payments[enabled]': 'false',
       'line_items[0][price_data][currency]': 'cad',
       'line_items[0][price_data][unit_amount]': depositAmount,
       'line_items[0][price_data][product_data][name]': `Website Deposit — ${client.business_name || 'Blatant Engagement'}`,

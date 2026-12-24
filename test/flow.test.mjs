@@ -55,6 +55,7 @@ test('checkout uses our price, never the visitor\'s, and is shut on a test key',
   const p = await prospect(); await buy(p, 'four');
   assert.equal(w.created.at(-1)['line_items[0][price_data][unit_amount]'], '120000');
   assert.equal(w.created.at(-1)['payment_method_types[0]'], 'card');
+  assert.equal(w.created.at(-1)['managed_payments[enabled]'], 'false');
   assert.equal((await act('checkout', { code: p.code, package: 'constructor' })).status, 400);
   process.env.STRIPE_SECRET_KEY = 'sk_test_x';
   assert.equal((await act('checkout', { code: p.code, package: 'one' })).status, 503);
