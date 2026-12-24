@@ -30,6 +30,9 @@ export default async (req) => {
   try {
     const s = await stripe('POST', 'checkout/sessions', {
       mode: 'payment',
+      // Cards only (Apple Pay and Google Pay included). Bank debits settle days
+      // later, and the site must go live the moment it is paid for.
+      'payment_method_types[0]': 'card',
       'line_items[0][quantity]': '1',
       'line_items[0][price_data][currency]': 'cad',
       'line_items[0][price_data][unit_amount]': String(pkg.cents),
