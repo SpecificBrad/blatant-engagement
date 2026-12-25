@@ -3,7 +3,7 @@
 // claims about anyone. The sample company is "Your Company".
 export const TRADES = {
   'fluid-haul': { nav: 'Fluid haul', h1: 'Websites for fluid haulers', who: 'fluid haul outfits',
-    services: [['Produced water', 'Hauled from lease to disposal.'], ['Oil and emulsion', 'Hauled from lease to battery or terminal.'], ['Frac fluid', 'Hauled to and from location.']],
+    services: [['Fluid hauling', 'Oil, emulsion and frac fluid moved on and off lease.'], ['Produced water', 'Hauled from lease to disposal.'], ['Frac support', 'Trucks on location through the job.']],
     gear: ['Tridems, tri-axles and body jobs, with capacity', 'Pumps and hose you carry', 'Sour service units'], tickets: ['H2S Alive', 'TDG', 'COR or SECOR', 'First aid'] },
   'water-haul': { nav: 'Water haul and transfer', h1: 'Websites for water haulers', who: 'water haul and transfer outfits',
     services: [['Fresh water hauling', 'Water to rigs, fracs, camps and leases.'], ['Water transfer', 'Pumps and layflat from source to location.'], ['Potable water', 'Drinking water to camps and shacks.']],
