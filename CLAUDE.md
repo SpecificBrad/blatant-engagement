@@ -69,3 +69,4 @@ frontend-patterns (auto-loads for HTML/CSS/JS work)
 - Emails to leads need BOTH `email_address` (mailing address) and `lead_emails_enabled=true` in `be_settings`. Customer check-ins need the address. Brad approves the wording in `lib/leads.mjs` (TEXTS) before it is switched on.
 - Reminders go only to people who ticked the box (`optin_at`, exact words kept in `optin_text`). At most two. `/stop/...` unsubscribes an address everywhere.
 - `/leads/:sig` is Brad's private lead list. The link is in his Telegram alerts and weekly report. Never commit it.
+- Oilfield trade pages: `/oilfield/` plus twelve trades from `scripts/trades.mjs`, each with a sample picture drawn at build time. Tickets and gear are examples to list, never claims.

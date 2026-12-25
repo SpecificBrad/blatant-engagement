@@ -5,5 +5,5 @@ const PUBLIC = ['index.html', 'privacy.html', 'terms.html', 'favicon.svg', 'robo
   'admin', 'client', 'onboarding', 'public', '.well-known', 'api'];
 rmSync('dist', { recursive: true, force: true }); mkdirSync('dist');
 for (const f of PUBLIC) cpSync(f, `dist/${f}`, { recursive: true });
-build('dist');
+await build('dist');
 console.log(`dist: ${PUBLIC.length} entries`);
