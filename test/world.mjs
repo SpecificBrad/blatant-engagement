@@ -12,7 +12,8 @@ export async function world() {
     create table clients (id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(), name text not null, contact_name text, email text not null, phone text, slug text, portal_token uuid not null, status text not null, business_name text, package text, stage_updated_at timestamptz, lead_id bigint, price numeric, stripe_customer_id text, deposit_paid_at timestamptz, dev_start_at timestamptz, collateral_submitted_at timestamptz, agreement_status text, notes text, preview_url text, live_url text);
     create table transactions (id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(), client_id uuid not null, invoice_id uuid, amount numeric not null, type text not null, description text);`);
   const sql = readFileSync(new URL('../supabase/migration-2026-12-24-northern-ab.sql', import.meta.url), 'utf8');
-  await pg.exec(sql); await pg.exec(sql); // must be safe to run twice
+  const sql2 = readFileSync(new URL('../supabase/migration-2026-12-24-leads.sql', import.meta.url), 'utf8');
+  for (const x of [sql, sql, sql2, sql2]) await pg.exec(x); // must be safe to run twice
 
   const w = { pg, emails: [], telegrams: [], letters: [], sessions: {}, created: [], failEmail: 0, failMail: 0, dropMail: 0 };
   const where = (params, args) => {

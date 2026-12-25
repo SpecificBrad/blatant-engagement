@@ -1,5 +1,5 @@
 // Scan counting, opt-out and checkout for a preview.
-import { db, json, readJson, sameOrigin, isCode, PACKAGES, SITE_URL, checkoutOpen, stripe, logEvent } from '../../lib/core.mjs';
+import { db, json, readJson, sameOrigin, isCode, PACKAGES, SITE_URL, checkoutOpen, stripe, logEvent, tellBrad } from '../../lib/core.mjs';
 
 export default async (req) => {
   if (!sameOrigin(req)) return json(403, { error: 'forbidden' });
@@ -56,7 +56,9 @@ export default async (req) => {
       'metadata[flow]': 'site', 'metadata[prospect_id]': p.id, 'metadata[package]': body.package,
       'payment_intent_data[metadata][flow]': 'site', 'payment_intent_data[metadata][prospect_id]': p.id,
     });
+    const before = await db.one('be_events', `kind=eq.checkout_started&ref=eq.${p.id}&select=id`);
     await logEvent('checkout_started', p.id, { package: body.package });
+    if (!before) await tellBrad(`${p.business_name} opened the payment page (${pkg.price}). You get a sale notice if they pay.`, true);
     return json(200, { url: s.url });
   } catch (e) { console.error(e.message); return json(502, { error: 'payment unavailable' }); }
 };

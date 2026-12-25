@@ -8,9 +8,9 @@ const HOST = 'https://blatantengagement.com';
 const F = '../netlify/functions/';
 before(async () => {
   w = await world();
-  for (const n of ['preview', 'preview-actions', 'thanks', 'site', 'photo', 'site-contact', 'start-site', 'edit-api', 'edit-page', 'owner', 'hourly', 'ads-results']) m[n] = (await import(`${F}${n}.mjs`));
+  for (const n of ['preview', 'preview-actions', 'thanks', 'site', 'photo', 'site-contact', 'start-site', 'edit-api', 'edit-page', 'owner', 'hourly', 'ads-results', 'email-link', 'stop', 'leads']) m[n] = (await import(`${F}${n}.mjs`));
   m.hook = (await import(`${F}stripe-webhook.js`)).handler;
-  m.daily = await import('../lib/daily.mjs'); m.owner2 = await import('../lib/owner.mjs');
+  m.daily = await import('../lib/daily.mjs'); m.lead = await import('../lib/leads.mjs'); m.owner2 = await import('../lib/owner.mjs');
   m.edge = (await import('../netlify/edge-functions/custom-domain.js')).default;
 });
 after(() => w.close());
@@ -164,7 +164,50 @@ test('scanned but unsold gets exactly one second card, after two weeks', async (
   assert.equal(w.letters.filter((l) => l.description === `BE second ${p.code}`).length, 1);
 });
 
+const set = (k, v) => w.rows('update be_settings set value=$2 where key=$1', [k, JSON.stringify(v)]);
+test('no address on file means no follow-ups, to customers or leads', async () => {
+  const p = await prospect(); const id = await buy(p); w.pay(id, 'noaddr@example.com'); await m.thanks.default(get(`/thanks?s=${id}`));
+  assert.equal(await m.daily.followUps(new Date(Date.now() + 3 * 864e5)), 0); assert.equal(await m.lead.nudges(), 0);
+  assert.equal(w.emails.filter((e) => e.to === 'noaddr@example.com').length, 1); // only the "your site is live" email
+});
+
+test('leads: alert, link by email, opt-in, reminders, limits and stopping', async () => {
+  const at = (d) => new Date(Date.now() + d * 864e5); const to = (e) => w.emails.filter((x) => x.to === e);
+  const make = async (name) => { const r = await m['start-site'].default(post('/api/start', { ts: Date.now() - 9000, name, services: 'Welding' })); return (await r.json()).url.split('/').pop(); };
+  const link = (code, email, remind) => m['email-link'].default(post('/api/email-link', { code, email, remind }));
+  const t0 = w.telegrams.length; const a = await make('Visit evil.example now'); assert.match(w.telegrams[t0], /New preview: Visit evil/);
+  assert.equal((await link(a, 'a@example.com', true)).status, 503);
+  await set('email_address', 'PO Box 1, Grande Prairie AB T8V 0A1'); assert.equal((await link(a, 'a@example.com', true)).status, 503);
+  assert.ok(!(await (await m.preview.default(get('/p/x'), { params: { code: a } })).text()).includes('id="mail"'));
+  await set('lead_emails_enabled', true);
+  const html = await (await m.preview.default(get('/p/x'), { params: { code: a } })).text(); assert.ok(html.includes('id="mail"') && html.includes('PO Box 1') && !/name="remind"[^>]*checked/.test(html) && !html.includes('public listings'));
+  w.failEmail = 1; assert.equal((await link(a, 'a@example.com', true)).status, 502); assert.equal((await link(a, 'a@example.com', true)).status, 200); assert.equal((await link(a, 'a@example.com', true)).status, 409);
+  const [first] = to('a@example.com'); assert.match(first.text, /PO Box 1/); assert.match(first.text, /\/stop\/p\//); assert.ok(first.headers['List-Unsubscribe']); assert.ok(!(first.text + first.subject).includes('evil'));
+  const b = await make('Link Only'); assert.equal((await link(b, 'b@example.com', false)).status, 200);
+  const [row] = await w.rows('select * from prospects where code=$1', [a]); assert.equal(row.optin_text, m.lead.OPTIN_TEXT);
+  await m.lead.nudges(at(1)); assert.equal(to('a@example.com').length, 1);
+  await m.lead.nudges(at(2.1)); await m.lead.nudges(at(3)); assert.equal(to('a@example.com').length, 2);
+  await m.lead.nudges(at(26)); await m.lead.nudges(at(27)); assert.equal(to('a@example.com').length, 3); assert.match(to('a@example.com')[2].subject, /comes down/);
+  assert.equal(to('b@example.com').length, 1); // never opted in
+  // stopping
+  const c = await make('Stopper'); await link(c, 'c@example.com', true); const [, kind, id, sig] = /\/stop\/(\w)\/([^/]+)\/(\w+)/.exec(to('c@example.com')[0].text);
+  const stop = (method, s = sig) => m.stop.default(new Request(HOST, { method }), { params: { kind, id, sig: s } });
+  assert.equal((await stop('POST', 'x'.repeat(40))).status, 404); await stop('GET'); assert.equal(await m.lead.stopped('c@example.com'), false);
+  await stop('POST'); await stop('POST'); await m.lead.nudges(at(2.1)); assert.equal(to('c@example.com').length, 1);
+  assert.equal((await link(await make('Again'), 'C@example.com', true)).status, 409);
+  // a buyer gets no more reminders
+  const d = await make('Buyer Co'); await link(d, 'd@example.com', true); const [dp] = await w.rows('select * from prospects where code=$1', [d]); w.pay(await buy(dp), 'd@example.com'); await m.thanks.default(get(`/thanks?s=${Object.keys(w.sessions).at(-1)}`));
+  const dn = to('d@example.com').length; await m.lead.nudges(at(2.1)); assert.equal(to('d@example.com').length, dn);
+  // one address cannot be flooded
+  const e = []; for (let i = 0; i < 4; i += 1) e.push((await link(await make(`F${i}`), 'f@example.com', false)).status); assert.deepEqual(e, [200, 200, 200, 429]);
+  assert.equal((await m['email-link'].default(post('/api/email-link', { code: b, email: 'x@example.com' }, { origin: 'https://evil.example' }))).status, 403);
+  // the list
+  const sigL = m.lead.leadsLink().split('/').pop(); assert.equal((await m.leads.default(get('/x'), { params: { sig: 'no' } })).status, 404);
+  const page = await (await m.leads.default(get('/x'), { params: { sig: sigL } })).text(); assert.match(page, /Buyer Co[\s\S]*?Bought/); assert.match(page, /Saw their preview/);
+});
+
 test('client follow-ups go once each, and stop for people who already edited', async () => {
+  await set('email_address', 'PO Box 1, Grande Prairie AB T8V 0A1');
   const p = await prospect(); const id = await buy(p); w.pay(id, 'slow@example.com'); await m.thanks.default(get(`/thanks?s=${id}`));
   const mine = () => w.emails.filter((e) => e.to === 'slow@example.com').length; const at = (d) => new Date(Date.now() + d * 864e5);
   assert.equal(mine(), 1); await m.daily.followUps(at(1)); assert.equal(mine(), 1);
@@ -175,7 +218,7 @@ test('client follow-ups go once each, and stop for people who already edited', a
 
 test('ad results count previews, checkouts and sales by phrase, and need the token', async () => {
   const token = 'a'.repeat(40); const read = (t) => m['ads-results'].default(get('/x'), { params: { token: t } });
-  assert.equal((await read('')).status, 404); await w.rows("insert into be_settings (key, value) values ('ads_token', $1)", [JSON.stringify(token)]);
+  assert.equal((await read('')).status, 404); await w.rows("update be_settings set value=$1 where key='ads_token'", [JSON.stringify(token)]);
   assert.equal((await read('b'.repeat(40))).status, 404);
   const start = async (name, ad) => { const r = await m['start-site'].default(post('/api/start', { ts: Date.now() - 9000, name, services: 'Hauling', ad })); assert.equal(r.status, 200); return { code: (await r.json()).url.split('/').pop() }; };
   const ad = { campaign: 'gp', keyword: 'website design grande prairie', ad: '1' };
@@ -198,7 +241,7 @@ test('custom domains route to the client site and never expose our pages', async
 });
 
 test('the public roles cannot read any of the new tables', async () => {
-  for (const t of ['prospects', 'orders', 'sites', 'site_photos', 'be_settings', 'be_events']) {
+  for (const t of ['prospects', 'orders', 'sites', 'site_photos', 'be_settings', 'be_events', 'be_unsubscribes']) {
     const [r] = await w.rows(`select relrowsecurity r, has_table_privilege('anon', '${t}', 'select') a from pg_class where relname='${t}'`);
     assert.equal(r.r, true); assert.equal(r.a, false);
   }
